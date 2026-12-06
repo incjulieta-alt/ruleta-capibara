@@ -1,0 +1,207 @@
+<!DOCTYPE html>
+<html lang="es">
+<head>
+  <meta charset="UTF-8" />
+  <meta name="viewport" content="width=device-width, initial-scale=1.0" />
+  <title>Panel de Control — Ruleta Capibara</title>
+  <link rel="preconnect" href="https://fonts.googleapis.com" />
+  <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin />
+  <link href="https://fonts.googleapis.com/css2?family=Fredoka:wght@500;600;700&family=Quicksand:wght@500;600;700&display=swap" rel="stylesheet" />
+  <link rel="stylesheet" href="./panel.css?v=3" />
+</head>
+<body>
+  <div class="app-shell">
+    <header class="topbar">
+      <div class="brand">
+        <span class="brand-badge">🐾</span>
+        <div>
+          <h1>Panel de Control — Ruleta</h1>
+          <p class="subtitle">Todo lo que cambies aquí se refleja al instante en la pantalla de stream</p>
+        </div>
+      </div>
+
+      <div class="topbar-actions">
+        <span class="sync-pill" id="syncPill">
+          <span class="dot"></span>
+          <span id="syncText">Conectando...</span>
+        </span>
+        <button type="button" class="btn btn-secondary" id="copyLinkBtn">Copiar link del stream</button>
+        <a href="./index.html" target="_blank" rel="noopener" class="btn btn-primary">Abrir vista stream ↗</a>
+      </div>
+    </header>
+
+    <main class="grid-layout">
+      <!-- Columna izquierda: Opciones y Probabilidades -->
+      <section class="card card-options">
+        <div class="card-head">
+          <div>
+            <h2>Opciones y Probabilidades</h2>
+            <p class="hint">Activa las que quieres en el sorteo y apaga las que no (sin borrarlas)</p>
+          </div>
+          <span class="counter-pill" id="activeCountPill">0 activas</span>
+        </div>
+
+        <form class="add-form" id="addOptionForm">
+          <input
+            type="text"
+            id="newOptionText"
+            placeholder="Escribe una nueva opción o reto..."
+            maxlength="120"
+            required
+          />
+          <div class="weight-input-wrap" title="Peso / probabilidad relativa">
+            <label for="newOptionWeight">Peso</label>
+            <input type="number" id="newOptionWeight" min="1" max="100" value="1" />
+          </div>
+          <button type="submit" class="btn btn-primary">Agregar</button>
+        </form>
+
+        <div class="options-list" id="optionsList"></div>
+
+        <div class="card-footer-row">
+          <label class="inline-toggle">
+            <input type="checkbox" id="proportionalToggle" checked />
+            <span>Tamaño visual proporcional a la probabilidad</span>
+          </label>
+          <button type="button" class="btn btn-ghost btn-sm" id="equalWeightsBtn">Igualar pesos</button>
+        </div>
+      </section>
+
+      <!-- Columna derecha: Giro en vivo, Forma, Estilo, Mano e Historial -->
+      <div class="side-column">
+        <section class="card card-live-spin">
+          <div class="card-head">
+            <div>
+              <h2>Gira aquí con tu mano (en vivo en TikTok)</h2>
+              <p class="hint">Arrastra y lanza esta ruleta: la de tu directo girará igual al instante</p>
+            </div>
+          </div>
+
+          <div class="mini-wheel-stage">
+            <canvas id="miniWheelCanvas" aria-label="Mini ruleta interactiva para girar en vivo"></canvas>
+            <div class="mini-pointer" aria-hidden="true">▼</div>
+            <div class="mini-hub" id="miniHub" aria-hidden="true">✿</div>
+          </div>
+          <p class="mini-spin-note" id="miniSpinNote">Agarra el borde y desliza fuerte o suave — la velocidad depende de tu mano</p>
+        </section>
+
+        <section class="card">
+          <div class="card-head">
+            <div>
+              <h2>Forma y Apariencia</h2>
+              <p class="hint">Cambia la silueta, los colores y el fondo al instante</p>
+            </div>
+          </div>
+
+          <div class="field">
+            <label>Forma de la ruleta</label>
+            <div class="shape-grid" id="shapeGrid">
+              <button type="button" class="shape-btn" data-shape="capibara">
+                <span class="shape-icon" aria-hidden="true">
+                  <svg width="24" height="24" viewBox="0 0 64 64" fill="currentColor">
+                    <path d="M32 13c6 0 10 1 13 3 3-8 12-7 12 2 0 3-1 5-1 7 7 7 9 18 5 29-3 9-14 13-29 13S6 63 3 54C-1 43 1 32 8 25c0-2-1-4-1-7 0-9 9-10 12-2 3-2 7-3 13-3z"/>
+                  </svg>
+                </span>
+                <span>Capibara</span>
+              </button>
+              <button type="button" class="shape-btn" data-shape="circulo">
+                <span class="shape-icon">●</span>
+                <span>Círculo</span>
+              </button>
+              <button type="button" class="shape-btn" data-shape="cuadrado">
+                <span class="shape-icon">■</span>
+                <span>Cuadrado</span>
+              </button>
+              <button type="button" class="shape-btn" data-shape="diamante">
+                <span class="shape-icon">◆</span>
+                <span>Diamante</span>
+              </button>
+              <button type="button" class="shape-btn" data-shape="corazon">
+                <span class="shape-icon">♥</span>
+                <span>Corazón</span>
+              </button>
+            </div>
+          </div>
+
+          <div class="field">
+            <label>Paleta de colores</label>
+            <div class="theme-grid" id="themeGrid"></div>
+          </div>
+
+          <div class="two-col">
+            <div class="field">
+              <label for="bgColorPicker">Color de fondo</label>
+              <div class="bg-row">
+                <input type="color" id="bgColorPicker" value="#f3e9d7" />
+                <button type="button" class="mini-chip" data-bg="#f3e9d7" title="Beige cálido">Beige</button>
+                <button type="button" class="mini-chip" data-bg="#faf4e8" title="Crema">Crema</button>
+                <button type="button" class="mini-chip" data-bg="#00ff00" title="Chroma OBS">Chroma</button>
+              </div>
+            </div>
+
+            <div class="field">
+              <label for="hubTextInput">Centro de la ruleta</label>
+              <input type="text" id="hubTextInput" maxlength="6" placeholder="✿" />
+            </div>
+          </div>
+
+          <div class="field">
+            <label>Estilo del resultado (sin cuadro)</label>
+            <div class="segmented" id="resultStyleSegmented">
+              <button type="button" class="seg-btn" data-style="ribbon">Cinta orgánica</button>
+              <button type="button" class="seg-btn" data-style="floating">Texto libre flotante</button>
+            </div>
+          </div>
+        </section>
+
+        <section class="card">
+          <div class="card-head">
+            <div>
+              <h2>Física y Control con la Mano</h2>
+              <p class="hint">La ruleta gira según cómo la arrastres (no con clic)</p>
+            </div>
+          </div>
+
+          <div class="field">
+            <label for="frictionRange">
+              <span>Fricción del giro</span>
+              <span class="hint" id="frictionLabel">Media</span>
+            </label>
+            <input type="range" id="frictionRange" min="1" max="5" step="1" value="3" />
+          </div>
+
+          <div class="toggle-list">
+            <label class="inline-toggle">
+              <input type="checkbox" id="soundToggle" checked />
+              <span>Sonido de pines y celebración</span>
+            </label>
+
+            <label class="inline-toggle">
+              <input type="checkbox" id="handCameraToggle" />
+              <span>Activar gesto con la mano frente a la cámara (en la vista stream)</span>
+            </label>
+          </div>
+        </section>
+
+        <section class="card">
+          <div class="card-head">
+            <div>
+              <h2>Últimos resultados</h2>
+              <p class="hint">Se actualiza automáticamente cuando termina un giro</p>
+            </div>
+            <button type="button" class="btn btn-ghost btn-sm" id="clearHistoryBtn">Limpiar</button>
+          </div>
+          <ul class="history-list" id="historyList">
+            <li class="history-empty">Aún no hay resultados registrados.</li>
+          </ul>
+        </section>
+      </div>
+    </main>
+  </div>
+
+  <div class="toast" id="toast" hidden></div>
+
+  <script src="./shapes.js?v=3"></script>
+  <script src="./panel.js?v=3"></script>
+</body>
+</html>
