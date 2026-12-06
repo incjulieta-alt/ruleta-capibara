@@ -98,16 +98,20 @@ function sanitizeState(input) {
   };
 }
 
+let hasCustomState = false;
+
 function loadState() {
   ensureDataDir();
   try {
     if (fs.existsSync(STATE_FILE)) {
       const raw = fs.readFileSync(STATE_FILE, 'utf8');
+      hasCustomState = true;
       return sanitizeState(JSON.parse(raw));
     }
   } catch (err) {
     console.error('Error leyendo state.json, usando estado inicial:', err.message);
   }
+  hasCustomState = false;
   const initial = sanitizeState(DEFAULT_STATE);
   saveState(initial);
   return initial;
@@ -211,7 +215,7 @@ const server = http.createServer(async (req, res) => {
 
   // Obtener estado actual + último giro (respaldo infalible si SSE se bloquea)
   if (pathname === '/api/state' && req.method === 'GET') {
-    return sendJson(res, 200, { ...currentState, lastSpin });
+    return sendJson(res, 200, { ...currentState, hasCustomState, lastSpin });
   }
 
   // Actualizar estado desde el panel
@@ -219,9 +223,10 @@ const server = http.createServer(async (req, res) => {
     try {
       const body = await readJsonBody(req);
       currentState = sanitizeState({ ...currentState, ...body });
+      hasCustomState = true;
       saveState(currentState);
-      broadcast('state', currentState);
-      return sendJson(res, 200, currentState);
+      broadcast('state', { ...currentState, hasCustomState });
+      return sendJson(res, 200, { ...currentState, hasCustomState });
     } catch (err) {
       return sendJson(res, 400, { error: 'JSON inválido' });
     }
