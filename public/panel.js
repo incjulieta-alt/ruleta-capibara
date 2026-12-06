@@ -15,6 +15,7 @@
   // DOM
   const syncPill = document.getElementById('syncPill');
   const syncText = document.getElementById('syncText');
+  const forceSyncBtn = document.getElementById('forceSyncBtn');
   const copyLinkBtn = document.getElementById('copyLinkBtn');
   const activeCountPill = document.getElementById('activeCountPill');
   const addOptionForm = document.getElementById('addOptionForm');
@@ -43,6 +44,7 @@
   const IS_FILE_MODE = window.location.protocol === 'file:';
   const LS_STATE_KEY = 'ruleta_capibara_state_v1';
   const LS_SPIN_KEY = 'ruleta_capibara_spin_v1';
+  const LS_BACKUP_KEY = 'ruleta_capibara_panel_backup_v1';
 
   const DEFAULT_LOCAL_STATE = {
     shape: 'capibara',
@@ -78,10 +80,26 @@
     }, 2200);
   }
 
-  function pushState(patch, immediate = false) {
+  function saveLocalBackup(s) {
+    try {
+      localStorage.setItem(LS_BACKUP_KEY, JSON.stringify(s));
+    } catch (_) {}
+  }
+
+  function loadLocalBackup() {
+    try {
+      const raw = localStorage.getItem(LS_BACKUP_KEY);
+      return raw ? JSON.parse(raw) : null;
+    } catch (_) {
+      return null;
+    }
+  }
+
+  function pushState(patch, immediate = false, skipRender = false) {
     if (!state) return;
     state = { ...state, ...patch, updatedAt: Date.now() };
-    render();
+    saveLocalBackup(state);
+    if (!skipRender) render();
 
     if (IS_FILE_MODE) {
       try {
@@ -92,15 +110,26 @@
 
     clearTimeout(saveTimer);
     const send = () => {
+      syncText.textContent = 'Guardando...';
       fetch('/api/state', {
         method: 'POST',
         headers: { 'Content-Type': 'application/json' },
         body: JSON.stringify(state)
-      }).catch(() => {});
+      })
+        .then((r) => {
+          if (r.ok) {
+            syncPill.classList.add('online');
+            syncText.textContent = 'Guardado y sincronizado';
+          }
+        })
+        .catch(() => {
+          syncPill.classList.remove('online');
+          syncText.textContent = 'Sin conexión (guardado local)';
+        });
     };
 
     if (immediate) send();
-    else saveTimer = setTimeout(send, 120);
+    else saveTimer = setTimeout(send, 180);
   }
 
   function renderThemeSwatches() {
@@ -150,6 +179,14 @@
       input.className = 'opt-text-input';
       input.value = opt.text;
       input.maxLength = 120;
+      input.addEventListener('input', () => {
+        const val = input.value.trim();
+        if (!val) return;
+        const next = state.options.map((item, i) =>
+          i === idx ? { ...item, text: val } : item
+        );
+        pushState({ options: next }, false, true);
+      });
       input.addEventListener('change', () => {
         const val = input.value.trim();
         if (!val) {
@@ -159,7 +196,7 @@
         const next = state.options.map((item, i) =>
           i === idx ? { ...item, text: val } : item
         );
-        pushState({ options: next }, true);
+        pushState({ options: next }, true, true);
       });
 
       // Stepper de peso / probabilidad
@@ -347,6 +384,14 @@
     pushState({ history: [] }, true);
   });
 
+  if (forceSyncBtn) {
+    forceSyncBtn.addEventListener('click', () => {
+      if (!state) return;
+      pushState({}, true);
+      showToast('¡Guardado y sincronizado en tu directo!');
+    });
+  }
+
   copyLinkBtn.addEventListener('click', async () => {
     const url = `${window.location.origin}/`;
     try {
@@ -386,13 +431,29 @@
       return;
     }
 
-    fetch('/api/state')
+    fetch('/api/state?t=' + Date.now(), { cache: 'no-store' })
       .then((r) => r.json())
       .then((data) => {
-        state = data;
-        render();
+        const backup = loadLocalBackup();
+        // Si Render despertó en limpio (sin cambios aún) y tu navegador tiene tu respaldo guardado, restaurarlo automáticamente
+        if (!data.hasCustomState && backup && Array.isArray(backup.options) && backup.options.length > 0) {
+          state = { ...data, ...backup, updatedAt: Date.now() };
+          render();
+          pushState({}, true);
+          showToast('Opciones guardadas restauradas automáticamente');
+        } else {
+          state = data;
+          saveLocalBackup(state);
+          render();
+        }
       })
-      .catch(() => {});
+      .catch(() => {
+        const backup = loadLocalBackup();
+        if (backup) {
+          state = backup;
+          render();
+        }
+      });
 
     const es = new EventSource('/api/events');
     es.onopen = () => {
@@ -401,8 +462,17 @@
     };
     es.addEventListener('state', (e) => {
       try {
-        state = JSON.parse(e.data);
-        render();
+        const incoming = JSON.parse(e.data);
+        // No interrumpir si el usuario está escribiendo dentro de una opción
+        const activeEl = document.activeElement;
+        const isTypingOption = activeEl && activeEl.classList && activeEl.classList.contains('opt-text-input');
+        state = incoming;
+        saveLocalBackup(state);
+        if (!isTypingOption) {
+          render();
+        } else {
+          renderHistory();
+        }
       } catch (_) {}
     });
     es.onerror = () => {
