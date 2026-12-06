@@ -1,0 +1,12 @@
+{
+  "name": "ruleta-capibara-stream",
+  "version": "1.0.0",
+  "description": "Ruleta personalizada en tiempo real para TikTok Live / OBS con silueta de Capibara, múltiples formas y panel de control sincronizado.",
+  "main": "server.js",
+  "scripts": {
+    "start": "node server.js"
+  },
+  "engines": {
+    "node": ">=18.0.0"
+  }
+}
